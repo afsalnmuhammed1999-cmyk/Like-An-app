@@ -1,0 +1,199 @@
+<!DOCTYPE html><html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Atomic Habits</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+body{
+  margin:0;
+  font-family:'Segoe UI',sans-serif;
+  background:linear-gradient(135deg,#fdfcfb,#e2d1c3);
+}
+.app{
+  max-width:600px;
+  margin:auto;
+  min-height:100vh;
+  display:flex;
+  flex-direction:column;
+  background:linear-gradient(180deg,#fcefee,#e0f7fa);
+}
+header{
+  padding:20px;
+  text-align:center;
+  background:#6c5ce7;
+  color:white;
+}
+header h1{margin:0;font-size:22px;}
+.content{flex:1;padding:15px;overflow-y:auto;}
+.card{
+  background:white;
+  padding:15px;
+  border-radius:14px;
+  margin-bottom:15px;
+  box-shadow:0 4px 12px rgba(0,0,0,0.08);
+}
+.section-title{font-weight:bold;margin-bottom:10px;color:#6c5ce7;}
+.task{display:flex;align-items:center;margin-bottom:8px;font-size:14px;}
+.task input{margin-right:8px;}
+.bottom-nav{display:flex;border-top:1px solid #eee;background:white;}
+.bottom-nav button{flex:1;padding:12px;border:none;background:none;font-weight:bold;}
+.bottom-nav button.active{color:#6c5ce7;}
+table{width:100%;border-collapse:collapse;font-size:12px;}
+th,td{border:1px solid #ddd;padding:6px;text-align:center;}
+th{background:#f1f2f6;}
+canvas{margin-top:10px;}
+</style>
+</head>
+<body>
+<div class="app">
+<header>
+<h1>Atomic Habits</h1>
+<div id="todayDate"></div>
+</header><div class="content">
+<div id="todayPage"></div>
+<div id="statsPage" style="display:none;">
+<div class="card">
+<div class="section-title">Improvement Graph</div>
+<canvas id="areaChart"></canvas>
+</div>
+<div class="card">
+<div class="section-title">Weekly Tracking Sheet</div>
+<table id="weeklyTable"></table>
+</div>
+</div>
+</div><div class="bottom-nav">
+<button onclick="showToday()" id="btnToday" class="active">Today</button>
+<button onclick="showStats()" id="btnStats">Stats</button>
+</div>
+</div><script>
+const sections={
+"Morning Routine":[
+"Wake up at fixed time",
+"Make bed immediately",
+"Brush + bath",
+"Dress properly",
+"10 min room reset",
+"60–90 min competitive exam study",
+"Leave for work prepared"
+],
+"Work Time":[
+"Teach with full focus",
+"Avoid unnecessary mobile use",
+"5–10 min revision"
+],
+"Evening Reset":[
+"30-minute walk",
+"Light refresh",
+"45–60 min focused study session"
+],
+"Night Routine":[
+"30–45 min revision",
+"Prepare clothes",
+"5-minute room reset",
+"Write tomorrow’s top 3 tasks",
+"Sleep at fixed time"
+]
+};
+
+function getToday(){return new Date().toISOString().split('T')[0];}
+
+function getHistory(){return JSON.parse(localStorage.getItem("afsalsChecklist")||"{}");}
+function saveHistory(data){localStorage.setItem("afsalsChecklist",JSON.stringify(data));}
+
+function renderToday(){
+document.getElementById("todayDate").innerText=getToday();
+let container=document.getElementById("todayPage");
+container.innerHTML="";
+
+let history=getHistory();
+if(!history[getToday()]) history[getToday()]={};
+
+for(const sec in sections){
+const card=document.createElement("div");
+card.className="card";
+card.innerHTML=`<div class='section-title'>${sec}</div>`;
+
+if(!history[getToday()][sec]) history[getToday()][sec]={};
+
+sections[sec].forEach((task,i)=>{
+const div=document.createElement("div");div.className="task";
+const cb=document.createElement("input");cb.type="checkbox";
+cb.checked=history[getToday()][sec][i]||false;
+cb.addEventListener("change",()=>{
+history[getToday()][sec][i]=cb.checked;
+saveHistory(history);
+});
+div.appendChild(cb);
+div.appendChild(document.createTextNode(task));
+card.appendChild(div);
+});
+container.appendChild(card);
+}
+saveHistory(history);
+}
+
+function showToday(){
+document.getElementById("todayPage").style.display="block";
+document.getElementById("statsPage").style.display="none";
+document.getElementById("btnToday").classList.add("active");
+document.getElementById("btnStats").classList.remove("active");
+}
+
+function showStats(){
+document.getElementById("todayPage").style.display="none";
+document.getElementById("statsPage").style.display="block";
+document.getElementById("btnStats").classList.add("active");
+document.getElementById("btnToday").classList.remove("active");
+renderGraph();
+renderWeekly();
+}
+
+function renderGraph(){
+let history=getHistory();
+let todayData=history[getToday()]||{};
+let labels=[];
+let values=[];
+
+for(const sec in sections){
+labels.push(sec);
+let total=sections[sec].length;
+let done=0;
+sections[sec].forEach((_,i)=>{
+if(todayData[sec] && todayData[sec][i]) done++;
+});
+values.push(Math.round((done/total)*100));
+}
+
+new Chart(document.getElementById("areaChart"),{
+type:'bar',
+data:{labels:labels,datasets:[{label:'Completion % Today',data:values}]},
+options:{responsive:true}
+});
+}
+
+function renderWeekly(){
+const table=document.getElementById("weeklyTable");
+table.innerHTML="";
+const days=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
+let header="<tr><th>Habit</th>";
+days.forEach(d=>header+=`<th>${d}</th>`);
+header+="</tr>";
+table.innerHTML+=header;
+
+const habits=["Morning study","Walk","Clean room","Night revision"];
+habits.forEach((habit,h)=>{
+let row=`<tr><td>${habit}</td>`;
+days.forEach((day,d)=>{
+let key=`weekly-${h}-${d}`;
+let checked=localStorage.getItem(key)==="true";
+row+=`<td><input type='checkbox' ${checked?"checked":""} onchange="localStorage.setItem('${key}',this.checked)"></td>`;
+});
+row+="</tr>";
+table.innerHTML+=row;
+});
+}
+
+document.addEventListener("DOMContentLoaded",renderToday);
+</script></body>
+</html>
